@@ -25,17 +25,40 @@ jobs:
           go-version: '1.21'
           cache: true
 
+      - name: 环境信息
+        run: |
+          go version
+          go env GOOS GOARCH CGO_ENABLED
+
       - name: gofmt
         if: runner.os != 'Windows'
         run: |
           out=$(gofmt -l .)
-          if [ -n "$out" ]; then echo "以下文件未格式化:"; echo "$out"; exit 1; fi
+          if [ -n "$out" ]; then
+            echo "::error title=gofmt::以下文件未格式化: $(echo "$out" | tr '\n' ' ')"
+            exit 1
+          fi
 
       - name: go vet
         run: go vet ./...
 
       - name: go test
-        run: go test ./... -count=1
+        shell: bash
+        run: |
+          set -o pipefail
+          go test ./... -count=1 -timeout 180s -v 2>&1 | tee test.log
+
+      - name: 测试失败摘要
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f test.log ]; then
+            echo "---- 失败用例 ----"
+            grep -E -- "--- FAIL|^FAIL|panic:|Error Trace|expected|got " test.log | head -30 || true
+            while IFS= read -r line; do
+              echo "::error title=go test::${line}"
+            done < <(grep -E -- "--- FAIL|panic:" test.log | head -5)
+          fi
 
       - name: go build
         run: go build -trimpath -o ghp-test .
