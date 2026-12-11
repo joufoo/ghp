@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   statuses: write
 
 jobs:
@@ -60,6 +60,21 @@ jobs:
               echo "::error title=go test::${line}"
             done < <(grep -E -- "--- FAIL|panic:" test.log | head -5)
           fi
+
+      - name: 保存失败现场
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/report && cd /tmp/report
+          { echo "os=${{ matrix.os }} sha=${{ github.sha }}"; echo "---- 摘要 ----";
+            grep -E -- "--- FAIL|panic:|^FAIL|expected|got |want " test.log 2>/dev/null | head -60;
+            echo "---- 末尾 80 行 ----"; tail -80 test.log 2>/dev/null; } > ci-report.txt
+          git init -q -b ci-report
+          git -c user.name=ci-bot -c user.email=ci@local add ci-report.txt
+          git -c user.name=ci-bot -c user.email=ci@local commit -qm "ci report ${{ matrix.os }} ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-report
+          exit 0
 
       - name: 上报失败用例
         if: failure()
