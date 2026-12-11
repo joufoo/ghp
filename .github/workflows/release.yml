@@ -34,7 +34,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: 'stable'
           cache: true
 
       - name: 版本号
@@ -52,6 +52,10 @@ jobs:
             -ldflags "-s -w -X main.version=${{ steps.v.outputs.tag }}" \
             -o "dist/${{ env.BINARY }}${{ matrix.ext }}" .
           ls -lh dist
+
+      - name: 冒烟测试（linux/amd64）
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: ./dist/ghp --version
 
       - name: 打包
         run: |
