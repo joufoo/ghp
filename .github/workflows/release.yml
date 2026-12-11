@@ -1,0 +1,109 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（需已存在），例如 v0.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  BINARY: ghp
+
+jobs:
+  build:
+    name: 编译 ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { goos: windows, goarch: amd64, ext: '.exe', archive: zip }
+          - { goos: windows, goarch: arm64, ext: '.exe', archive: zip }
+          - { goos: linux, goarch: amd64, ext: '', archive: tar.gz }
+          - { goos: linux, goarch: arm64, ext: '', archive: tar.gz }
+          - { goos: darwin, goarch: amd64, ext: '', archive: tar.gz }
+          - { goos: darwin, goarch: arm64, ext: '', archive: tar.gz }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+          cache: true
+
+      - name: 版本号
+        id: v
+        run: echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: 编译
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p dist
+          go build -trimpath \
+            -ldflags "-s -w -X main.version=${{ steps.v.outputs.tag }}" \
+            -o "dist/${{ env.BINARY }}${{ matrix.ext }}" .
+          ls -lh dist
+
+      - name: 打包
+        run: |
+          set -euo pipefail
+          name="${BINARY}_${{ steps.v.outputs.tag }}_${{ matrix.goos }}_${{ matrix.goarch }}"
+          cp README.md dist/
+          cd dist
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            zip -q "${name}.zip" "${BINARY}${{ matrix.ext }}" README.md
+          else
+            tar -czf "${name}.tar.gz" "${BINARY}${{ matrix.ext }}" README.md
+          fi
+          rm -f "${BINARY}${{ matrix.ext }}" README.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: 发布 Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 生成校验文件
+        run: |
+          cd dist
+          ls -lh
+          sha256sum * > sha256sums.txt
+          cat sha256sums.txt
+
+      - name: 创建 / 更新 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，改为追加/覆盖资产"
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "ghp $TAG" \
+              --generate-notes \
+              --verify-tag
+          fi
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[].name)'

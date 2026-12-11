@@ -37,6 +37,9 @@ const defaultCDN = "https://cdn.jsdelivr.net/gh"
 
 const defaultAddr = "127.0.0.1:8899"
 
+// version 由发布流水线用 -ldflags "-X main.version=vX.Y.Z" 注入。
+var version = "dev"
+
 const banner = `ghp - 通过学术 DoH 中转访问 GitHub
 
 警告：中转节点会用自签 CA 冒充目标站点，你的 HTTPS 内容对它是明文可见的。
@@ -69,6 +72,8 @@ func main() {
 		cmdDownload(args[1:])
 	case "-h", "--help", "help":
 		usage()
+	case "-V", "--version", "version":
+		fmt.Printf("ghp %s\n", version)
 	case "-all", "help-all":
 		usageAll()
 	default:
@@ -479,7 +484,7 @@ func cmdDoctor(args []string) {
 	defer cancel()
 
 	fmt.Println(banner)
-	fmt.Printf("\nDoH: %s\n\n", strings.Join(d.Resolver.Endpoints, ", "))
+	fmt.Printf("\n版本: %s    DoH: %s\n\n", version, strings.Join(d.Resolver.Endpoints, ", "))
 
 	fmt.Printf("%-32s %-17s %-8s %-7s %s\n", "域名", "选中节点", "TLS", "耗时", "证书签发者")
 	var okCount int

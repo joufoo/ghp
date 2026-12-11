@@ -169,6 +169,37 @@ go build -o ghp.exe .
 
 Windows 下已验证：Go 1.27 / Git 2.56。
 
+## 下载与版本
+
+每个 tag（形如 `v0.1.0`）会自动触发 release 流水线，产出六个平台的包：
+
+| 平台 | 文件 |
+|---|---|
+| Windows x64 / arm64 | `ghp_v0.1.0_windows_amd64.zip` / `_arm64.zip` |
+| Linux x64 / arm64 | `ghp_v0.1.0_linux_amd64.tar.gz` / `_arm64.tar.gz` |
+| macOS Intel / Apple Silicon | `ghp_v0.1.0_darwin_amd64.tar.gz` / `_arm64.tar.gz` |
+
+另附 `sha256sums.txt`。安装就是解压后把 `ghp`（Windows 为 `ghp.exe`）放进 PATH：
+
+```bash
+ghp --version     # ghp v0.1.0
+```
+
+本地自己打版本号编译：
+
+```bash
+go build -ldflags "-s -w -X main.version=v0.1.0" -o ghp.exe .
+```
+
+发布新版本：
+
+```bash
+git tag v0.1.1 && git push origin v0.1.1
+```
+
+`ci.yml` 会在每次 push / PR 时跑 linux、windows、macOS 三平台的
+`gofmt` / `go vet` / `go test` / `go build`。
+
 ## 作为库使用
 
 ```go
