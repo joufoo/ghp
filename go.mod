@@ -1,3 +1,3 @@
 module ghrelay
 
-go 1.22
+go 1.23
