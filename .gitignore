@@ -1,0 +1,12 @@
+# 编译产物
+ghp.exe
+ghp
+*.exe
+*.bin
+
+# 本地临时文件
+*.log
+*.tmp
+testclone/
+h2/
+hellow/
