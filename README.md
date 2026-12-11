@@ -167,7 +167,8 @@ cd ghrelay
 go build -o ghp.exe .
 ```
 
-Windows 下已验证：Go 1.27 / Git 2.56。
+Windows 下已验证：Go 1.27 / Git 2.56。最低要求 Go 1.23（更早的工具链产出的
+darwin 二进制缺少 `LC_UUID`，在 macOS 14.4+ 上会直接 `abort trap`）。
 
 ## 下载与版本
 
