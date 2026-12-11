@@ -66,10 +66,12 @@ jobs:
         shell: bash
         run: |
           set +e
+          log="${GITHUB_WORKSPACE}/test.log"
           mkdir -p /tmp/report && cd /tmp/report
           { echo "os=${{ matrix.os }} sha=${{ github.sha }}"; echo "---- 摘要 ----";
-            grep -E -- "--- FAIL|panic:|^FAIL|expected|got |want " test.log 2>/dev/null | head -60;
-            echo "---- 末尾 80 行 ----"; tail -80 test.log 2>/dev/null; } > ci-report.txt
+            grep -E -- "--- FAIL|panic:|^FAIL|expected|got |want " "$log" 2>/dev/null | head -60;
+            echo "---- 末尾 120 行 ----"; tail -120 "$log" 2>/dev/null; } > ci-report.txt
+          wc -c ci-report.txt
           git init -q -b ci-report
           git -c user.name=ci-bot -c user.email=ci@local add ci-report.txt
           git -c user.name=ci-bot -c user.email=ci@local commit -qm "ci report ${{ matrix.os }} ${{ github.sha }}"
