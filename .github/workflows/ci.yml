@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: '1.23'
           cache: true
 
       - name: 环境信息
@@ -68,7 +68,7 @@ jobs:
           set +e
           log="${GITHUB_WORKSPACE}/test.log"
           mkdir -p /tmp/report && cd /tmp/report
-          { echo "os=${{ matrix.os }} sha=${{ github.sha }}"; echo "---- 摘要 ----";
+          { echo "os=${{ matrix.os }} sha=${{ github.sha }}"; echo "go: $(go version)"; echo "---- 摘要 ----";
             grep -E -- "--- FAIL|panic:|^FAIL|expected|got |want " "$log" 2>/dev/null | head -60;
             echo "---- 末尾 120 行 ----"; tail -120 "$log" 2>/dev/null; } > ci-report.txt
           wc -c ci-report.txt
