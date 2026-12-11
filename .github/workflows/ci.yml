@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.21'
+          go-version-file: go.mod
           cache: true
 
       - name: 环境信息
@@ -84,14 +84,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          names=""
-          if [ -f test.log ]; then
-            names=$(grep -E -- "--- FAIL" test.log | sed -e 's/--- FAIL: //' -e 's/ .*//' | head -4 | paste -sd, -)
-          fi
-          [ -z "$names" ] && names="no-test-name"
-          echo "失败用例: $names"
+          set +e
+          names=$(grep -E -- "--- FAIL" "${GITHUB_WORKSPACE}/test.log" 2>/dev/null | sed -e 's/--- FAIL: //' -e 's/ .*//' | head -4 | paste -sd, -)
+          [ -z "$names" ] && names="unknown"
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
-            -f state=failure -f context=ghp-test-detail -f description="$names" >/dev/null || true
+            -f state=failure -f context=ghp-test-detail -f description="$names" >/dev/null 2>&1
+          exit 0
 
       - name: go build
         run: go build -trimpath -o ghp-test .
