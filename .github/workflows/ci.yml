@@ -60,5 +60,20 @@ jobs:
             done < <(grep -E -- "--- FAIL|panic:" test.log | head -5)
           fi
 
+      - name: 上报失败用例
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          names=""
+          if [ -f test.log ]; then
+            names=$(grep -E -- "--- FAIL" test.log | sed -e 's/--- FAIL: //' -e 's/ .*//' | head -4 | paste -sd, -)
+          fi
+          [ -z "$names" ] && names="no-test-name"
+          echo "失败用例: $names"
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -f state=failure -f context=ghp-test-detail -f description="$names" >/dev/null || true
+
       - name: go build
         run: go build -trimpath -o ghp-test .
